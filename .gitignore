@@ -4,3 +4,36 @@ __pycache__/
 .env
 models/
 *.wav
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Speech model downloads
+models/
+
+# Local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Backups
+backups/
+pico_backup/
+*.bak
+*.before_*.py
+
+# IDE files
+.vscode/
+.micropico
+
+# Temporary hardware testing scripts
+manual_shoulder.py
+manual_test.py
+shoulder_90.py
+
+# macOS
+.DS_Store

@@ -2,123 +2,144 @@
 from machine import Pin
 from time import ticks_us, ticks_diff
 
+from joint_config import (
+    JOINTS,
+    HARDWARE_MOTION_ENABLED,
+    angle_within_limits,
+    degrees_to_pulses,
+    pulses_to_degrees,
+    PULSES_PER_MOTOR_REV
+)
+
 
 class Motor:
-    def __init__(self, step_pin, dir_pin, gear_ratio=1):
-        self.step = Pin(step_pin, Pin.OUT, value=0)
-        self.direction = Pin(dir_pin, Pin.OUT, value=0)
+    def __init__(self, name):
+        if name not in JOINTS:
+            raise ValueError("Unknown joint")
 
-        # Motor configuration
-        self.pulses_per_motor_rev = 800
-        self.gear_ratio = gear_ratio
+        self.name = name
+        self.config = JOINTS[name]
 
-        self.pulses_per_degree = (
-            self.pulses_per_motor_rev * self.gear_ratio
-        ) / 360
+        self.step = Pin(
+            self.config["step_pin"], Pin.OUT, value=0
+        )
+        self.direction = Pin(
+            self.config["dir_pin"], Pin.OUT, value=0
+        )
 
-        # Motor position tracking
         self.current_pulses = 0
         self.target_pulses = 0
 
-        # Motor state
         self.stopped = False
         self.step_high = False
         self.active_direction = 1
-
-        # Step timing
-        self.half_period_us = 2500
         self.last_transition = ticks_us()
 
-    def get_angle(self):
-        return self.current_pulses / self.pulses_per_degree
+        # Default joint output speed in RPM
+        self.rpm = 0.25
 
-    def is_moving(self):
-        return self.step_high or (
-            not self.stopped
-            and self.current_pulses != self.target_pulses
+    def get_angle(self):
+        return pulses_to_degrees(
+            self.name, self.current_pulses
+        )
+
+    def get_target_angle(self):
+        return pulses_to_degrees(
+            self.name, self.target_pulses
+        )
+
+    def set_speed(self, rpm):
+        # Maximum joint output speed: 2 RPM
+        if rpm <= 0 or rpm > 2:
+            print("RPM must be greater than 0 and at most 2")
+            return False
+
+        self.rpm = rpm
+        print("Joint RPM set to:", rpm)
+        return True
+
+    def get_half_period_us(self):
+        # Calculate STEP pulses per second
+        pulses_per_second = (
+            self.rpm
+            * PULSES_PER_MOTOR_REV
+            * self.config["gear_ratio"]
+            / 60
+        )
+
+        # Calculate time between STEP transitions
+        return round(
+            1000000 / (2 * pulses_per_second)
         )
 
     def move_to(self, angle):
+        if not HARDWARE_MOTION_ENABLED:
+            print("Hardware motion locked")
+            return False
+
         if self.stopped:
-            print("Movement blocked: STOP active")
-            return
+            print("STOP active")
+            return False
 
-        self.target_pulses = round(
-            angle * self.pulses_per_degree
+        if not self.config["enabled"]:
+            print("Joint disabled")
+            return False
+
+        if not angle_within_limits(self.name, angle):
+            print("Target outside joint limits")
+            return False
+
+        self.target_pulses = degrees_to_pulses(
+            self.name, angle
         )
-
-        print("Target angle:", round(angle, 2))
+        return True
 
     def move_relative(self, degrees):
-        if self.stopped:
-            print("Movement blocked: STOP active")
-            return
-
-        pulse_change = round(
-            degrees * self.pulses_per_degree
-        )
-
-        self.target_pulses += pulse_change
-
-        print(
-            "Target angle:",
-            round(
-                self.target_pulses / self.pulses_per_degree,
-                2
-            )
+        return self.move_to(
+            self.get_target_angle() + degrees
         )
 
     def stop(self):
         self.stopped = True
         self.target_pulses = self.current_pulses
-
         self.step.value(0)
         self.step_high = False
-
-        print("Software STOP activated")
 
     def reset_stop(self):
         self.stopped = False
         self.last_transition = ticks_us()
 
-        print("Software STOP reset")
-
     def update(self):
-        if self.stopped:
+        if (
+            not HARDWARE_MOTION_ENABLED
+            or self.stopped
+            or not self.config["enabled"]
+        ):
             return
 
+        half_period_us = self.get_half_period_us()
         now = ticks_us()
 
         if ticks_diff(
-            now,
-            self.last_transition
-        ) < self.half_period_us:
+            now, self.last_transition
+        ) < half_period_us:
             return
 
-        # Complete the current step pulse
+        # Complete the current STEP pulse
         if self.step_high:
             self.step.value(0)
             self.step_high = False
             self.last_transition = now
-
             self.current_pulses += self.active_direction
-
-            if self.current_pulses == self.target_pulses:
-                print(
-                    "Move complete. Estimated angle:",
-                    round(self.get_angle(), 2)
-                )
-
             return
 
-        # No movement required
+        # Stop generating pulses at the target
         if self.current_pulses == self.target_pulses:
             return
 
         # Determine movement direction
         self.active_direction = (
-            1
-            if self.target_pulses > self.current_pulses
+            1 if self.target_pulses > self.current_pulses
             else -1
         )
 
@@ -126,7 +147,15 @@ class Motor:
             1 if self.active_direction == 1 else 0
         )
 
-        # Begin the next step pulse
+        # Start the next STEP pulse
         self.step.value(1)
         self.step_high = True
         self.last_transition = now
+
+    def status(self):
+        print("Joint:", self.name)
+        print("  Angle:", round(self.get_angle(), 2))
+        print("  Target:", round(self.get_target_angle(), 2))
+        print("  RPM:", self.rpm)
+        print("  Enabled:", self.config["enabled"])
+        print("  STOP:", self.stopped)

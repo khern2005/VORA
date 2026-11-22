@@ -1,87 +1,106 @@
-
+"""VORA voice entrypoint. Safe by default; no Pico needed for dry run."""
 from speech_recognition import listen_live, load_model
 from command_parser import parse_command
-
-from robot_controller import (
-    connect_pico,
-    execute_command,
-    disconnect_pico
-)
+from robot_controller import connect_pico, execute_command, disconnect_pico, format_command
+from pico_safety import check_readiness, check_motion_complete
 
 MODEL_PATH = "models/vosk-model-small-en-us-0.15"
 DEVICE = 0
 PICO_PORT = "/dev/ttyACM0"
-
-# Start with False for a dry run.
-# Change to True when ready for physical J1 movement.
-ENABLE_MOVEMENT = True
-
-BASE_COMMANDS = {
-    "MOVE_LEFT",
-    "MOVE_RIGHT",
-    "STOP",
-}
+ENABLE_MOVEMENT = False  # Keep disabled until full physical integration and calibration.
 
 
 def main():
-    print("=" * 35)
-    print("VORA Voice Control - Base Joint")
-    print("=" * 35)
-
-    if not connect_pico(PICO_PORT):
-        print("Cannot start: Pico not connected.")
-        return
-
+    connected = False
+    communication_fault = False
+    stop_attempted = False
     try:
-        execute_command("STATUS")
-
-        # Reset the previous session's software STOP
-        # before accepting new voice commands.
-        print("Preparing Pico for a new session...")
-        execute_command("RESET_STOP")
-        execute_command("STATUS")
-
+        if ENABLE_MOVEMENT:
+            connected = connect_pico(PICO_PORT)
+            if not connected:
+                return
+            if not execute_command("PING"):
+                print("Pico protocol check failed")
+                return
+            status = execute_command("STATUS")
+            ready, reasons = check_readiness(status)
+            if not ready:
+                print("Pico not ready for voice movement:")
+                for reason in reasons:
+                    print(" -", reason)
+                return
+        else:
+            print("DRY RUN: Pico not required; motors will not move")
         model = load_model(MODEL_PATH)
-
         for text in listen_live(model, device=DEVICE):
-            print(f"\nVORA heard: {text}")
-
+            print("Heard:", text)
             instruction = parse_command(text)
             command = instruction["command"]
-
             if command == "UNKNOWN":
-                print("Command not recognized.")
+                print("Ignored: unknown phrase")
                 continue
-
-            if command not in BASE_COMMANDS:
-                print("Command disabled:", command)
-                continue
-
-            print("Command:", command)
-
-            if instruction["angle"] is not None:
-                print("Angle:", instruction["angle"])
-
-            if instruction["speed"] is not None:
-                print("Speed:", instruction["speed"])
-
             if command == "STOP":
-                print("STOP recognized. Shutting down VORA.")
+                print("STOP recognized")
+                if connected:
+                    stop_attempted = True
+                    result = execute_command("STOP")
+                    if result:
+                        print("Pico acknowledged STOP.")
+                    else:
+                        communication_fault = True
+                        print("WARNING: STOP was not acknowledged.")
+                        print("Physical motion state is UNKNOWN.")
                 break
+            message = format_command(command, angle=instruction["angle"], speed=instruction["speed"])
+            if message is None:
+                print("Rejected/unsupported:", instruction)
+                continue
+            print("DRY RUN:" if not connected else "Pico request:", message)
+            if connected:
+                if communication_fault:
+                    print("Movement locked: previous communication failure.")
+                    continue
 
-            if ENABLE_MOVEMENT:
-                print("Sending movement command to Pico...")
-                execute_command(command)
-            else:
-                print("Dry run:", command)
+                status = execute_command("STATUS")
 
+                if not status:
+                    communication_fault = True
+                    print("COMMUNICATION SAFETY LOCK ACTIVATED.")
+                    print("Pico status unavailable; movement blocked.")
+                    continue
+
+                complete, motion_reasons = check_motion_complete(status)
+                if not complete:
+                    print("Movement blocked:",
+                          "; ".join(motion_reasons))
+                    continue
+
+                ready, reasons = check_readiness(status)
+                if not ready:
+                    print("Movement blocked:", "; ".join(reasons))
+                    continue
+
+                result = execute_command(
+                    command,
+                    angle=instruction["angle"],
+                    speed=instruction["speed"]
+                )
+
+                if not result:
+                    communication_fault = True
+                    print("COMMUNICATION SAFETY LOCK ACTIVATED.")
+                    print("Movement state may be unknown.")
+                    print("No further actuator commands will be accepted.")
     except KeyboardInterrupt:
-        print("\nVoice control interrupted.")
-
+        print("Interrupted")
     finally:
-        # Request a stop before closing the serial connection.
-        execute_command("STOP")
-        disconnect_pico()
+        if connected:
+            if not stop_attempted:
+                result = execute_command("STOP")
+                if not result:
+                    print("WARNING: Shutdown STOP was not acknowledged.")
+                    print("Physical motion state is UNKNOWN.")
+            disconnect_pico()
 
 
 if __name__ == "__main__":
