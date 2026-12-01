@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "frame": "VORA_base",
+  "units": "mm",
+  "note": "Saved TCP stations; either location may be used as pickup or placement. No automatic object occupancy tracking.",
+  "locations": {
+    "demo_cube": {
+      "label": "demo cube",
+      "pose_mode": "tcp",
+      "tcp_xyz_mm": [
+        112.818,
+        -28.171,
+        584.222
+      ],
+      "joint_angles_deg": null,
+      "approach_joint_angles_deg": null,
+      "approach_order": "",
+      "contact_order": "",
+      "retract_order": "",
+      "approach_z_mm": 40.0,
+      "wrist_roll_deg": 0.0,
+      "gripper_close_us": 2500,
+      "gripper_open_us": 800,
+      "note": "Example TCP position, not actual cube or grasp pose"
+    },
+    "demo_tray": {
+      "label": "demo tray",
+      "pose_mode": "tcp",
+      "tcp_xyz_mm": [
+        -61.471,
+        28.0,
+        652.363
+      ],
+      "joint_angles_deg": null,
+      "approach_joint_angles_deg": null,
+      "approach_order": "",
+      "contact_order": "",
+      "retract_order": "",
+      "approach_z_mm": 40.0,
+      "wrist_roll_deg": 0.0,
+      "gripper_close_us": 2500,
+      "gripper_open_us": 800,
+      "note": "Example TCP position, not actual tray location"
+    },
+    "alpha": {
+      "label": "alpha station",
+      "pose_mode": "joints",
+      "tcp_xyz_mm": [
+        452.85825100125265,
+        -431.55735322634587,
+        347.47440606660996
+      ],
+      "joint_angles_deg": [
+        -40.005,
+        170.01,
+        59.985,
+        129.994,
+        0.0
+      ],
+      "approach_joint_angles_deg": [
+        -40.005,
+        150.0,
+        0.0,
+        170.0,
+        0.0
+      ],
+      "approach_order": "base > shoulder+elbow+wrist",
+      "contact_order": "",
+      "retract_order": "",
+      "approach_z_mm": 120.0,
+      "wrist_roll_deg": 0.0,
+      "gripper_close_us": 2500,
+      "gripper_open_us": 800,
+      "note": ""
+    },
+    "bravo": {
+      "label": "bravo station",
+      "pose_mode": "joints",
+      "tcp_xyz_mm": [
+        -88.99999999999996,
+        -605.0663638510885,
+        298.3745746863482
+      ],
+      "joint_angles_deg": [
+        -90.0,
+        155.0,
+        10.0,
+        160.0,
+        0.0
+      ],
+      "approach_joint_angles_deg": [
+        -90.0,
+        150.0,
+        0.0,
+        160.0,
+        0.0
+      ],
+      "approach_order": "",
+      "contact_order": "",
+      "retract_order": "shoulder+elbow+wrist > base",
+      "approach_z_mm": 120.0,
+      "wrist_roll_deg": 0.0,
+      "gripper_close_us": 2500,
+      "gripper_open_us": 800,
+      "note": ""
+    }
+  }
+}

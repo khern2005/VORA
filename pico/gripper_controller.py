@@ -1,54 +1,46 @@
+"""VORA gripper servo on GP8. Pulse widths from team calibration."""
+from servo_controller import PulseServo
 
-from machine import Pin, PWM
+from joint_config import (
+    GRIPPER_PIN, GRIPPER_OPEN_US, GRIPPER_CLOSED_US,
+    GRIPPER_CENTER_US, SERVO_DEFAULT_SPEED_US_S,
+    SERVO_DEFAULT_ACCEL_US_S2,
+)
 
-class Gripper:
+
+class Gripper(PulseServo):
     def __init__(self):
-        self.servo = PWM(Pin(8))
-        self.servo.freq(50)
-
-        self.open_angle = 60
-        self.close_angle = 120
-
-        self.current_angle = None
+        super().__init__(pin=GRIPPER_PIN, min_us=GRIPPER_OPEN_US,
+                         max_us=GRIPPER_CLOSED_US,
+                         home_us=GRIPPER_CENTER_US,
+                         default_speed_us_s=SERVO_DEFAULT_SPEED_US_S,
+                         default_accel_us_s2=SERVO_DEFAULT_ACCEL_US_S2)
         self.state = "UNKNOWN"
 
-        # No PWM command until explicitly requested.
-        self.servo.duty_u16(0)
-
-    def set_angle(self, angle):
-        if angle < 0 or angle > 180:
-            print("Invalid servo angle")
-            return False
-
-        # Standard servo PWM:
-        # 1000 us = 0 degrees
-        # 1500 us = 90 degrees
-        # 2000 us = 180 degrees
-        pulse_us = 1000 + (angle / 180) * 1000
-
-        duty = int(pulse_us * 65535 / 20000)
-        self.servo.duty_u16(duty)
-
-        self.current_angle = angle
-        return True
-
     def open(self):
-        if self.set_angle(self.open_angle):
-            self.state = "OPEN"
-            print("Gripper commanded OPEN")
+        self.command_us(GRIPPER_OPEN_US)
+        self.state = "OPEN COMMANDED"
 
     def close(self):
-        if self.set_angle(self.close_angle):
-            self.state = "CLOSED"
-            print("Gripper commanded CLOSED")
+        self.command_us(GRIPPER_CLOSED_US)
+        self.state = "CLOSED COMMANDED"
+
+    def center(self):
+        self.home()
+        self.state = "CENTER COMMANDED"
+
+    def command_us(self, pulse_us):
+        result = super().command_us(pulse_us)
+        self.state = "CUSTOM PULSE COMMANDED"
+        return result
 
     def stop_signal(self):
-        self.servo.duty_u16(0)
+        super().stop_signal()
         self.state = "SIGNAL OFF"
-        print("Gripper PWM signal disabled")
 
     def status(self):
-        print("Gripper status:", self.state)
-        print("Servo angle:", self.current_angle)
-        print("Open angle:", self.open_angle)
-        print("Close angle:", self.close_angle)
+        result = super().status()
+        result.update({"state": self.state,
+                       "open_pulse_us": GRIPPER_OPEN_US,
+                       "close_pulse_us": GRIPPER_CLOSED_US})
+        return result

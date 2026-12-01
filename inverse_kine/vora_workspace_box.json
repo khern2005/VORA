@@ -1,0 +1,13 @@
+{
+  "frame": "VORA_base",
+  "units": "mm",
+  "excluded_tcp_box": {
+    "x_min": -348.0,
+    "x_max": 152.0,
+    "y_min": -231.0,
+    "y_max": 269.0,
+    "z_min": -250.0,
+    "z_max": 425.0
+  },
+  "note": "INITIAL conservative AABB enclosing the old 250 mm central cylinder at z<=425 mm. These are example values, not newly measured clearance. Set to your measured operational exclusion box before physical use; restart controller after edits."
+}

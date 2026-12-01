@@ -50,6 +50,31 @@ def parse_command(text):
         return {"command": simple[text], "angle": None, "speed": None}
     if re.fullmatch(r"(?:go home|home)", text):
         return {"command": "HOME", "angle": None, "speed": None}
+
+    # Saved station requests — offline planning only.
+    stations = {
+        "cup": "position1",
+        "tray": "position2",
+        "position one": "position1",
+        "position two": "position2",
+        "position to": "position2",
+        "position 1": "position1",
+        "position 2": "position2",
+    }
+    station_match = re.fullmatch(
+        r"(?:we go to|go to|move to|navigate to) (?:the )?(.+)", text
+    )
+    if station_match:
+        station = stations.get(station_match.group(1))
+        if station:
+            return {
+                "command": "GO_TO_POSITION",
+                "angle": None,
+                "speed": None,
+                "station_id": station,
+            }
+        return unknown()
+
     number = r"(?:[0-9]+|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|and)(?: (?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|and))*)"
     rotation = re.fullmatch(r"(?:rotate|turn) (?:the )?(?:gripper|wrist servo)(?: to(?: angle)?)? (.+?) degrees?", text)
     if rotation:

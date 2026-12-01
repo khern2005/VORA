@@ -1,6 +1,9 @@
 """VORA voice entrypoint. Safe by default; no Pico needed for dry run."""
 from speech_recognition import listen_live, load_model
-from command_parser import parse_command
+from voice_router import route_voice_command
+from stage9_microphone_preview import preview_voice_station
+import json
+from stage9_voice_adapter import translate_voice_command
 from robot_controller import connect_pico, execute_command, disconnect_pico, format_command
 from pico_safety import check_readiness, check_motion_complete
 
@@ -11,6 +14,11 @@ ENABLE_MOVEMENT = False  # Keep disabled until full physical integration and cal
 
 
 def main():
+    if ENABLE_MOVEMENT:
+        raise RuntimeError(
+            "Stage 9 voice integration is review-only. Disable the legacy voice-to-Pico "
+            "path until a single-controller execution service is validated."
+        )
     connected = False
     communication_fault = False
     stop_attempted = False
@@ -34,8 +42,16 @@ def main():
         model = load_model(MODEL_PATH)
         for text in listen_live(model, device=DEVICE):
             print("Heard:", text)
-            instruction = parse_command(text)
+            routed = route_voice_command(text)
+            instruction = routed["instruction"]
             command = instruction["command"]
+            print("Command mode:", routed["mode"])
+            # Stage 9 intent adapter: review only; no controller or serial is opened.
+            try:
+                stage9_request = translate_voice_command(routed)
+                print("Stage 9 intent (NOT EXECUTED):", stage9_request)
+            except (ValueError, ImportError, FileNotFoundError, KeyError) as exc:
+                print("Stage 9 intent rejected:", exc)
             if command == "UNKNOWN":
                 print("Ignored: unknown phrase")
                 continue
@@ -51,6 +67,17 @@ def main():
                         print("WARNING: STOP was not acknowledged.")
                         print("Physical motion state is UNKNOWN.")
                 break
+            if command == "GO_TO_POSITION":
+                # Use the existing Stage 9 mathematical planner, NOT the old
+                # position-only IK output. Hypothetical preview; no Pico I/O.
+                try:
+                    result = preview_voice_station(text)
+                    print("STAGE 9 OFFLINE PATH PREVIEW (NOT EXECUTED):")
+                    print(json.dumps(result, indent=2))
+                except (ValueError, TypeError, KeyError, RuntimeError,
+                        FileNotFoundError, ImportError) as exc:
+                    print("Stage 9 offline preview rejected:", exc)
+                continue
             message = format_command(command, angle=instruction["angle"], speed=instruction["speed"])
             if message is None:
                 print("Rejected/unsupported:", instruction)

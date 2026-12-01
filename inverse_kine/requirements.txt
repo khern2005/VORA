@@ -1,0 +1,2 @@
+-r requirements_pi.txt
+coppeliasim-zmqremoteapi-client>=2,<3

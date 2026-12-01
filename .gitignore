@@ -37,3 +37,45 @@ shoulder_90.py
 
 # macOS
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Local archives and backups
+_archive/
+backups/
+inverse_kine_old/
+*.zip
+
+# Large speech recognition models
+models/
+
+# Generated outputs and recordings
+vora_live_plans/
+*.log
+*.wav
+
+# Local secrets
+.env
+.env.*
+
+# VORA temporary update packages
+/VORA_*/
+/vora_commands_update/
+
+# Inverse kinematics backups
+/inverse_kine/backup_before_stage10_3_*/
+/inverse_kine/vora_locations.backup.json
+/inverse_kine/vora_locations.before_rename.json
+
+# Generated transfer results
+/inverse_kine/vora_live_plans/
+
+# Voice recognition backups
+/src/*.backup_*
+
+# Previous project versions
+/inverse_kine_old/
